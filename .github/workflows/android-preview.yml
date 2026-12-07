@@ -1,0 +1,46 @@
+name: Android preview APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-preview
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build preview
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK and create checksum
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Devils-AI-Android.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Devils-AI-Android.apk
+          cd dist && sha256sum Devils-AI-Android.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devils-AI-Android-preview
+          path: dist/
+      - name: Publish first preview only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.1.0-preview >/dev/null 2>&1; then
+            echo "Preview already published; refusing to replace a differently signed APK."
+          else
+            gh release create v0.1.0-preview dist/Devils-AI-Android.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Devil's AI Android 0.1.0 Preview" --prerelease --notes "Experimental Android WebView client; debug-signed for testing only. Native RSS research and bounded supported-publisher excerpts. No production signing key configured. Future versions may require uninstalling this preview. Install only if you wish to test."
+          fi

@@ -13,10 +13,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
+      - name: Checkout exact source with matching Git object format
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          case "$EXPECTED_SHA" in
+            *[!0-9a-f]*) echo "Invalid commit ID"; exit 1 ;;
+          esac
+          case "${#EXPECTED_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) echo "Unsupported commit ID length"; exit 1 ;;
+          esac
+          git init --object-format="$format" .
+          git remote add origin "$REPO_URL"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$EXPECTED_SHA" ||
+            git -c protocol.version=2 fetch --no-tags origin refs/heads/main
+          git checkout --detach "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse --show-object-format)" = "$format"
+          echo "Verified source commit $EXPECTED_SHA ($format)"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

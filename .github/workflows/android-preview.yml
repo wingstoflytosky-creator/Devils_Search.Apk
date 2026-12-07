@@ -10,10 +10,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -42,5 +45,5 @@ jobs:
           if gh release view v0.1.0-preview >/dev/null 2>&1; then
             echo "Preview already published; refusing to replace a differently signed APK."
           else
-            gh release create v0.1.0-preview dist/Devils-AI-Android.apk dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Devil's AI Android 0.1.0 Preview" --prerelease --notes "Experimental Android WebView client; debug-signed for testing only. Native RSS research and bounded supported-publisher excerpts. No production signing key configured. Future versions may require uninstalling this preview. Install only if you wish to test."
+            gh release create v0.1.0-preview dist/Devils-AI-Android.apk dist/SHA256SUMS.txt --target "$(git rev-parse HEAD)" --title "Devil's AI Android 0.1.0 Preview" --prerelease --notes "Experimental Android WebView client; debug-signed for testing only. Native RSS research and bounded supported-publisher excerpts. No production signing key configured. Future versions may require uninstalling this preview. Install only if you wish to test."
           fi
